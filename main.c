@@ -138,7 +138,7 @@ void DirectTranslate(struct libevdev_uinput* xbox,int type, int code,int value) 
     libevdev_uinput_write_event( xbox,EV_SYN, SYN_REPORT,0);
 }
 
-int main(void) {
+int main() {
     struct libevdev *controller = GetDeviceByID(DINPUT_8BITDO_VENDOR_ID,DINPUT_8BITDO_PRODUCT_ID);
 
     if (controller == NULL) {
@@ -275,15 +275,14 @@ int main(void) {
 
 
         //for now exit condition
-        if (ev.type == EV_KEY && ev.code == BTN_Z) {
-            break;
-        }
+       // if (ev.type == EV_KEY && ev.code == BTN_Z) {
+       //     break;
+       // }
 
     }
 
     libevdev_uinput_destroy(xboxUInput);
     libevdev_free(controller);
     libevdev_free(xboxDev);
-
 
 }

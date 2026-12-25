@@ -7,6 +7,9 @@ find_package(PkgConfig REQUIRED)
 
 pkg_check_modules(LIBEVDEV REQUIRED IMPORTED_TARGET libevdev)
 
-add_executable(8bitdoDtoX main.c)
+add_executable(8bitdoDtoX-daemon main.c)
+add_executable(8bitdoDtoX-cli main-cli.c)
 
-target_link_libraries(8bitdoDtoX PRIVATE PkgConfig::LIBEVDEV)
+
+target_link_libraries(8bitdoDtoX-daemon PRIVATE PkgConfig::LIBEVDEV)
+target_link_libraries(8bitdoDtoX-cli PRIVATE PkgConfig::LIBEVDEV)
