@@ -39,7 +39,6 @@ int GetFilesCountInDir(char* path) {
             continue;
         }
 
-        printf("reached\n");
         if (!S_ISDIR(fileStat.st_mode)) {
             count++;
         }
@@ -60,7 +59,7 @@ struct libevdev**  FindKeyboards( int* out_count) {
     }
 
     int fileCount = GetFilesCountInDir(path);
-    printf("%d\n", fileCount);
+    //printf("%d\n", fileCount);
 
     struct libevdev **keyboards = malloc(fileCount * sizeof(struct libevdev*));
     int index = 0;
@@ -79,7 +78,7 @@ struct libevdev**  FindKeyboards( int* out_count) {
 
         strcat(filePath,evFileName);
 
-        printf("checking %s\n" , filePath);
+        //printf("checking %s\n" , filePath);
         int fd = open(filePath,O_RDONLY | O_NONBLOCK);
 
         if (fd == -1) continue;
@@ -113,7 +112,7 @@ struct libevdev**  FindKeyboards( int* out_count) {
         }
     }
 
-    printf("Found %d keyboards" , index+1);
+    //printf("Found %d keyboards" , index+1);
 
     int count = index;
     keyboards = realloc(keyboards,count * sizeof(struct libevdev*));
@@ -123,17 +122,8 @@ struct libevdev**  FindKeyboards( int* out_count) {
 
 }
 
-int main(int argc, char *argv[]) {
-    int devicesCount = 0;
-    struct libevdev** devices = FindKeyboards( &devicesCount);
 
-
-    for (int i =0;i<devicesCount;++i) {
-        const char* name = libevdev_get_name( devices[i]);
-        printf("%s\n",name);
-    }
-
-
+int GetKeyPress(int devicesCount, struct libevdev **devices) {
     int macroCode = -1;
 
     //record keys
@@ -155,6 +145,117 @@ int main(int argc, char *argv[]) {
         }
         if (macroCode != -1) break;
     }
+    return macroCode;
+}
 
-    printf("%s", libevdev_event_code_get_name(EV_KEY,macroCode));
+void PrintHelp() {
+    char* helpMsg = "Use rec-l4 and rec-r4 to record the macro for the l4 and r4 button actions respectively \n"
+                    "use start to start the background daemon \n"
+                    "use stop to stop the background daemon\n";
+    printf("%s",helpMsg);
+}
+
+struct MacroConfig {
+    int l4;
+    int r4;
+
+};
+
+struct MacroConfig ReadConfig(){
+
+
+    struct MacroConfig config;
+    config.l4 = -1;
+    config.r4 = -1;
+
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+    strcat(path,"/config.txt");
+
+    FILE* file = fopen(path,"r");
+
+    if (file == NULL) return config;
+
+    char l4[50];
+
+
+    if (fgets(l4,50,file) != NULL) {
+        l4[strcspn(l4, "\r\n")] = '\0';
+        config.l4 = libevdev_event_code_from_name(EV_KEY,l4);
+    }
+
+    char r4[50];
+
+
+    if (fgets(r4,50,file) != NULL) {
+        r4[strcspn(r4, "\r\n")] = '\0';
+        config.r4 = libevdev_event_code_from_name(EV_KEY,r4);
+    }
+
+    fclose(file);
+    return config;
+}
+
+void WriteConfig(struct MacroConfig cfg) {
+
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+    strcat(path,"/config.txt");
+
+
+    const char* l4 =libevdev_event_code_get_name(EV_KEY,cfg.l4);
+    const char* r4 =libevdev_event_code_get_name(EV_KEY,cfg.r4);
+
+    char fileData[100];
+    snprintf(fileData,sizeof(fileData),"%s\n%s",l4,r4);
+
+    FILE* file = fopen(path,"w");
+
+    fputs(fileData,file);
+
+    fclose(file);
+
+}
+
+
+
+int main(int argc, char *argv[]) {
+
+
+    struct MacroConfig cfg= ReadConfig();
+
+    printf("%d\n%d\n",cfg.l4,cfg.r4);
+    //printf("%d\n%d\n",cfg.l4,cfg.r4);
+
+
+    int devicesCount = 0;
+
+    if (argc < 2) {
+        perror("Failed: atleast 1 argument needed\n");
+        PrintHelp();
+        return EXIT_FAILURE;
+    }
+
+    printf("%s\n",argv[1]);
+
+    if (strcmp(argv[1],"start")==0) {
+        printf("%s\n","Successfully started process");
+    }
+    if (strcmp(argv[1],"rec-l4")==0) {
+
+        printf("Recording l4 .. press the key you want to store : \n");
+        sleep(1);
+        struct libevdev** devices = FindKeyboards( &devicesCount);
+        int macroCode = GetKeyPress(devicesCount, devices);
+        printf("%d\n",macroCode);
+        cfg.l4 = macroCode;
+        WriteConfig(cfg);
+    }
+    if (strcmp(argv[1],"rec-r4")==0) {
+
+        struct libevdev** devices = FindKeyboards( &devicesCount);
+        int macroCode = GetKeyPress(devicesCount, devices);
+    }
+
+    //printf("%s", libevdev_event_code_get_name(EV_KEY,macroCode));
 }
