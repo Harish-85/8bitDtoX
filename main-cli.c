@@ -217,6 +217,18 @@ void WriteConfig(struct MacroConfig cfg) {
 
 }
 
+void StartApp(struct MacroConfig cfg) {
+
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+    char daemonCmd[1024];
+    snprintf(daemonCmd,sizeof(daemonCmd),"%s%s %d %d",path,"/8bitdoDtoX-daemon",cfg.l4,cfg.r4);
+
+    printf("%s\n",daemonCmd);
+
+    system(daemonCmd);
+
+}
 
 
 int main(int argc, char *argv[]) {
@@ -231,6 +243,7 @@ int main(int argc, char *argv[]) {
     int devicesCount = 0;
 
     if (argc < 2) {
+        StartApp(cfg);
         perror("Failed: atleast 1 argument needed\n");
         PrintHelp();
         return EXIT_FAILURE;

@@ -7,9 +7,12 @@
 
 #include <fcntl.h>
 #include <stdlib.h>
-#include <asm-generic/errno-base.h>
+#include <unistd.h>
 #include <dirent.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <poll.h>
 
 const int XINPUT_8BITDO_VENDOR_ID = 0x2dc8;
 const int XINPUT_8BITDO_PRODUCT_ID = 0x310a;
@@ -81,80 +84,96 @@ struct libevdev * GetDeviceByID(int vendorId, int productId) {
     return NULL;
 }
 
-void TranslateSticks(struct libevdev_uinput* xbox,int type, int code, u_int8_t val ) {
-
+void TranslateSticks(struct libevdev_uinput *xbox, int type, int code, u_int8_t val) {
     //val should be translated from 0 - 255 to -32768 - 32767
-    float normalizedVal = (float)(val - 128 )/128.0f;
-    int adjustedVal = (int)((normalizedVal) * 32767);
+    float normalizedVal = (float) (val - 128) / 128.0f;
+    int adjustedVal = (int) ((normalizedVal) * 32767);
 
 
-    int rc =libevdev_uinput_write_event( xbox,type, code,adjustedVal);
+    int rc = libevdev_uinput_write_event(xbox, type, code, adjustedVal);
 
-    if (rc !=0) {
+    if (rc != 0) {
         perror("Failed to write input event\n");
     }
-    libevdev_uinput_write_event( xbox,EV_SYN, SYN_REPORT,0);
-
+    libevdev_uinput_write_event(xbox,EV_SYN, SYN_REPORT, 0);
 }
 
-void TranslateDpad(struct libevdev_uinput* xbox,int type, int code, u_int8_t val ) {
-
+void TranslateDpad(struct libevdev_uinput *xbox, int type, int code, u_int8_t val) {
     //val should be translated from 0 - 255 to -32768 - 32767
-    float normalizedVal = (float)(val - 128 )/128.0f;
-    int adjustedVal = (int)((normalizedVal) * 32767);
+    float normalizedVal = (float) (val - 128) / 128.0f;
+    int adjustedVal = (int) ((normalizedVal) * 32767);
 
 
-    int rc =libevdev_uinput_write_event( xbox,type, code,adjustedVal);
+    int rc = libevdev_uinput_write_event(xbox, type, code, adjustedVal);
 
-    if (rc !=0) {
+    if (rc != 0) {
         perror("Failed to write input event\n");
     }
-    libevdev_uinput_write_event( xbox,EV_SYN, SYN_REPORT,0);
-
+    libevdev_uinput_write_event(xbox,EV_SYN, SYN_REPORT, 0);
 }
 
-void TranslateTriggers(struct libevdev_uinput* xbox,int type, int code, u_int8_t val ) {
-
+void TranslateTriggers(struct libevdev_uinput *xbox, int type, int code, u_int8_t val) {
     //val should be translated from 0 - 255 to -32768 - 32767
-    float normalizedVal = (float)(val - 128 )/128.0f;
-    int adjustedVal = (int)((normalizedVal) * 32767);
+    float normalizedVal = (float) (val - 128) / 128.0f;
+    int adjustedVal = (int) ((normalizedVal) * 32767);
 
 
-    int rc =libevdev_uinput_write_event( xbox,type, code,adjustedVal);
+    int rc = libevdev_uinput_write_event(xbox, type, code, adjustedVal);
 
-    if (rc !=0) {
+    if (rc != 0) {
         perror("Failed to write input event\n");
     }
-    libevdev_uinput_write_event( xbox,EV_SYN, SYN_REPORT,0);
-
+    libevdev_uinput_write_event(xbox,EV_SYN, SYN_REPORT, 0);
 }
 
-void DirectTranslate(struct libevdev_uinput* xbox,int type, int code,int value) {
-
-    int rc =libevdev_uinput_write_event( xbox,type, code,value);
-    if (rc !=0) {
+void DirectTranslate(struct libevdev_uinput *xbox, int type, int code, int value) {
+    int rc = libevdev_uinput_write_event(xbox, type, code, value);
+    if (rc != 0) {
         perror("Failed to write input event\n");
     }
-    libevdev_uinput_write_event( xbox,EV_SYN, SYN_REPORT,0);
+    libevdev_uinput_write_event(xbox,EV_SYN, SYN_REPORT, 0);
 }
 
-int main() {
-    struct libevdev *controller = GetDeviceByID(DINPUT_8BITDO_VENDOR_ID,DINPUT_8BITDO_PRODUCT_ID);
+struct input_event ev;
+void TranslateDToX(struct libevdev *controller, struct libevdev_uinput *xboxUInput) {
+    libevdev_next_event(controller,LIBEVDEV_READ_FLAG_NORMAL,&ev);
 
-    if (controller == NULL) {
-        struct libevdev *dInputDev = GetDeviceByID(XINPUT_8BITDO_VENDOR_ID,XINPUT_8BITDO_PRODUCT_ID);
-
-        if (dInputDev != NULL) {
-            libevdev_free(dInputDev);
-            perror("8 Bit do is connected in xinput mode, change it to dinput\n");
-        }else {
-            perror("Failed to find 8 bitdo device\n");
+    //translate analog events
+    if (ev.type == EV_ABS  ) {
+        //left stick
+        if (ev.code == ABS_X || ev.code == ABS_Y) {
+            TranslateSticks(xboxUInput,ev.type,ev.code,ev.value);
         }
-        return EXIT_FAILURE;
+
+        // Right stick
+        if (ev.code == ABS_Z ) {
+            TranslateSticks(xboxUInput,ev.type,ABS_RX,ev.value);
+        }
+        if (ev.code == ABS_RZ ) {
+            TranslateSticks(xboxUInput,ev.type,ABS_RY,ev.value);
+        }
+
+        if (ev.code == ABS_HAT0X || ev.code == ABS_HAT0Y) {
+            DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
+        }
+
+        if (ev.code == ABS_GAS) {
+            DirectTranslate(xboxUInput,ev.type,ABS_RZ,ev.value);
+
+        }
+        if (ev.code == ABS_BRAKE) {
+
+            DirectTranslate(xboxUInput,ev.type,ABS_Z,ev.value);
+        }
     }
 
-    libevdev_grab(controller,LIBEVDEV_GRAB);
+    if (ev.type == EV_KEY) {
+        printf("%d", ev.value);
+        DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
+    }
+}
 
+static struct libevdev * CreateVirtualDevice() {
     struct libevdev *xboxDev = libevdev_new();
 
     libevdev_set_name(xboxDev,"Virtual xbox controller ");
@@ -224,6 +243,84 @@ int main() {
     libevdev_enable_event_type(xboxDev, EV_SYN);
     libevdev_enable_event_code(xboxDev, EV_SYN, SYN_REPORT, NULL);
 
+    return xboxDev;
+}
+
+int serverFd;
+void StartServer() {
+
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+
+    strcat(path,"/sock.sock");
+
+    int server = socket(AF_UNIX,SOCK_SEQPACKET,0);
+
+    if (server == -1) {
+        perror("Failed to create socket") ;
+        exit(1);
+    }
+
+    struct sockaddr_un addr;
+    addr.sun_family = AF_UNIX;
+    strcpy( addr.sun_path,path);
+    int len = sizeof(addr);
+
+    bind(server,(struct sockaddr*) &addr,len);
+
+    serverFd = server;
+}
+
+void HandleCommands() {
+
+    //listen for cmds
+    struct pollfd pollData;
+    pollData.fd = serverFd;
+    pollData.events = POLLIN;
+
+    if (poll(&pollData,1,0) >0) {
+
+        int client = accept(serverFd,NULL,NULL);
+
+        if (client == -1) {
+            perror("Failed to accept client");
+            return;
+        }
+
+
+        char buff[128];
+        int n;
+        if ( (n = read(client,buff,sizeof(buff)) )> 0) {
+
+            buff[n] = '\0';
+            if ( strcmp(buff,"stop") == 0) {
+                printf("Received message stop");
+            }
+        }
+    }
+}
+
+int main() {
+
+
+
+    struct libevdev *controller = GetDeviceByID(DINPUT_8BITDO_VENDOR_ID,DINPUT_8BITDO_PRODUCT_ID);
+
+    if (controller == NULL) {
+        struct libevdev *dInputDev = GetDeviceByID(XINPUT_8BITDO_VENDOR_ID,XINPUT_8BITDO_PRODUCT_ID);
+        if (dInputDev != NULL) {
+            libevdev_free(dInputDev);
+            perror("8 Bit do is connected in xinput mode, change it to dinput\n");
+        }else {
+            perror("Failed to find 8 bitdo device\n");
+        }
+        return EXIT_FAILURE;
+    }
+
+    libevdev_grab(controller,LIBEVDEV_GRAB);
+
+    struct libevdev *xboxDev = CreateVirtualDevice();
+
     struct libevdev_uinput *xboxUInput;
     int err = libevdev_uinput_create_from_device(xboxDev,LIBEVDEV_UINPUT_OPEN_MANAGED,&xboxUInput);
 
@@ -234,46 +331,11 @@ int main() {
 
     printf("%d : %d : %s \n",libevdev_get_id_product(controller),libevdev_get_id_vendor(controller),libevdev_get_name(controller));
 
-    struct input_event ev;
     setbuf(stdout, NULL);
     while (1) {
-         libevdev_next_event(controller,LIBEVDEV_READ_FLAG_NORMAL,&ev);
+         TranslateDToX(controller, xboxUInput);
 
-        //translate analog events
-        if (ev.type == EV_ABS  ) {
-            //left stick
-            if (ev.code == ABS_X || ev.code == ABS_Y) {
-                TranslateSticks(xboxUInput,ev.type,ev.code,ev.value);
-            }
-
-            // Right stick
-            if (ev.code == ABS_Z ) {
-                TranslateSticks(xboxUInput,ev.type,ABS_RX,ev.value);
-            }
-            if (ev.code == ABS_RZ ) {
-                TranslateSticks(xboxUInput,ev.type,ABS_RY,ev.value);
-            }
-
-            if (ev.code == ABS_HAT0X || ev.code == ABS_HAT0Y) {
-                DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
-            }
-
-            if (ev.code == ABS_GAS) {
-                DirectTranslate(xboxUInput,ev.type,ABS_RZ,ev.value);
-
-            }
-            if (ev.code == ABS_BRAKE) {
-
-                DirectTranslate(xboxUInput,ev.type,ABS_Z,ev.value);
-            }
-        }
-
-        if (ev.type == EV_KEY) {
-            printf("%d", ev.value);
-            DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
-        }
-
-
+        HandleCommands();
         //for now exit condition
        // if (ev.type == EV_KEY && ev.code == BTN_Z) {
        //     break;
