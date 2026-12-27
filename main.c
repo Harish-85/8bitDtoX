@@ -77,7 +77,7 @@ struct libevdev * GetDeviceByID(int vendorId, int productId) {
             return dev;
         }else {
             libevdev_free(dev);
-            printf("%x %x\n", devProductID,devVenderId);
+            //printf("%x %x\n", devProductID,devVenderId);
         }
 
     }
@@ -408,7 +408,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    printf("%d : %d : %s \n",libevdev_get_id_product(controller),libevdev_get_id_vendor(controller),libevdev_get_name(controller));
+    //printf("%d : %d : %s \n",libevdev_get_id_product(controller),libevdev_get_id_vendor(controller),libevdev_get_name(controller));
 
     setbuf(stdout, NULL);
     while (1) {
