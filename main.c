@@ -300,9 +300,35 @@ void HandleCommands() {
     }
 }
 
-int main() {
+void WritePidToFile() {
 
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+    strcat(path,"/8bitdtox.pid");
 
+    FILE* f = fopen(path,"w");
+    if (f == NULL) {
+        perror("Failed to create file");
+        exit(EXIT_FAILURE);
+    }
+    char s[32]; snprintf(s, sizeof s, "%d", getpid());
+    fputs(s,f);
+    fclose(f);
+}
+
+int main(int argc, char* argv[]) {
+
+    if (argc != 3) {
+        printf("Invalid no of inputs %d",argc);
+        return EXIT_FAILURE;
+    }
+
+    WritePidToFile();
+
+    int l4 = strtol(argv[1],NULL,10);
+    int r4 = strtol(argv[2],NULL,10);
+
+    printf("Starting 8bitdtox daemon with inputs : %d %d \n", l4, r4);
 
     struct libevdev *controller = GetDeviceByID(DINPUT_8BITDO_VENDOR_ID,DINPUT_8BITDO_PRODUCT_ID);
 
@@ -333,7 +359,7 @@ int main() {
 
     setbuf(stdout, NULL);
     while (1) {
-         TranslateDToX(controller, xboxUInput);
+        TranslateDToX(controller, xboxUInput);
 
         HandleCommands();
         //for now exit condition

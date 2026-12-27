@@ -1,6 +1,7 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -217,18 +218,106 @@ void WriteConfig(struct MacroConfig cfg) {
 
 }
 
+int daemonId = -1;
+
+void SpawnIndependentProcess(const char *procPath, char *const argv[]) {
+    pid_t pid = fork();
+
+    if (pid < 0) {
+        perror("First fork failed");
+        exit(EXIT_FAILURE);
+    }
+
+    if (pid > 0) {
+        return;
+    }
+
+    if (setsid() < 0) {
+        exit(EXIT_FAILURE);
+    }
+
+    pid = fork();
+    if (pid < 0) {
+        exit(EXIT_FAILURE);
+    }
+    if (pid > 0) {
+        exit(EXIT_SUCCESS);
+    }
+
+
+    char workingDir[1024];
+    char log[1024];
+    getcwd( workingDir,sizeof(workingDir));
+    snprintf(log,sizeof(log),"%s%s",workingDir,"/logs-daemon");
+    printf("%s\n",log);
+
+
+    int dev_null = open(log,O_WRONLY | O_CREAT |O_APPEND);
+    if (dev_null != -1) {
+        dup2(dev_null, STDOUT_FILENO);
+        dup2(dev_null, STDERR_FILENO);
+        if (dev_null > 2) close(dev_null);
+    }else {
+        printf("log file craetion failed");
+    }
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
+    execvp(procPath, argv);
+
+    perror("execvp failed");
+    exit(EXIT_FAILURE);
+}
+
+void StopDaemonIfRunning() {
+
+    char path[1024] ;
+    getcwd( path,sizeof(path));
+
+    char pidFilePath[1024];
+    snprintf(pidFilePath,sizeof(pidFilePath),"%s%s",path,"/8bitdtox.pid");
+
+    FILE* pidFile = fopen(pidFilePath,"r");
+    if (pidFile == NULL) {
+        printf("pid file doesn't exist");
+        return;
+    }
+
+    char pid[10];
+    fgets( pid,sizeof(pid),pidFile);
+
+    //convert pid to int
+    int pidInt = strtol( pid,NULL,10 );
+    printf("pid %d\n",pidInt);
+
+    if (kill(pidInt,SIGKILL) ==0) {
+        printf("kill %d\n",pidInt);
+    }else {
+        printf("kill failed %d\n",pidInt);
+    }
+
+}
+
 void StartApp(struct MacroConfig cfg) {
+
+    StopDaemonIfRunning();
 
     char path[1024] ;
     getcwd( path,sizeof(path));
     char daemonCmd[1024];
-    snprintf(daemonCmd,sizeof(daemonCmd),"%s%s %d %d",path,"/8bitdoDtoX-daemon",cfg.l4,cfg.r4);
+    snprintf(daemonCmd,sizeof(daemonCmd),"%s%s",path,"/8bitdoDtoX-daemon");
 
     printf("%s\n",daemonCmd);
 
-    system(daemonCmd);
+    char l4str[32],r4str[34];
+    snprintf(l4str,32,"%d",cfg.l4);
+    snprintf(r4str,32,"%d",cfg.r4);
+
+
+     char *const args[4] = {daemonCmd,l4str,r4str,NULL};
+    SpawnIndependentProcess(daemonCmd,args);
 
 }
+
 
 
 int main(int argc, char *argv[]) {
@@ -238,21 +327,22 @@ int main(int argc, char *argv[]) {
 
     printf("%d\n%d\n",cfg.l4,cfg.r4);
     //printf("%d\n%d\n",cfg.l4,cfg.r4);
-
-
     int devicesCount = 0;
 
     if (argc < 2) {
         StartApp(cfg);
-        perror("Failed: atleast 1 argument needed\n");
-        PrintHelp();
-        return EXIT_FAILURE;
+        return EXIT_SUCCESS;
     }
 
-    printf("%s\n",argv[1]);
 
     if (strcmp(argv[1],"start")==0) {
+
+        StartApp(cfg);
         printf("%s\n","Successfully started process");
+    }
+    if (strcmp(argv[1],"stop")==0) {
+        StopDaemonIfRunning();
+        printf("%s\n","Successfully stopped process");
     }
     if (strcmp(argv[1],"rec-l4")==0) {
 
@@ -265,9 +355,13 @@ int main(int argc, char *argv[]) {
         WriteConfig(cfg);
     }
     if (strcmp(argv[1],"rec-r4")==0) {
-
+        printf("Recording r4 .. press the key you want to store : \n");
+        sleep(1);
         struct libevdev** devices = FindKeyboards( &devicesCount);
         int macroCode = GetKeyPress(devicesCount, devices);
+        printf("%d\n",macroCode);
+        cfg.r4 = macroCode;
+        WriteConfig(cfg);
     }
 
     //printf("%s", libevdev_event_code_get_name(EV_KEY,macroCode));
