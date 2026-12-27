@@ -249,7 +249,7 @@ void SpawnIndependentProcess(const char *procPath, char *const argv[]) {
     char log[1024];
     getcwd( workingDir,sizeof(workingDir));
     snprintf(log,sizeof(log),"%s%s",workingDir,"/logs-daemon");
-    printf("%s\n",log);
+    //printf("%s\n",log);
 
 
     int dev_null = open(log,O_WRONLY | O_CREAT |O_APPEND);
@@ -278,7 +278,7 @@ void StopDaemonIfRunning() {
 
     FILE* pidFile = fopen(pidFilePath,"r");
     if (pidFile == NULL) {
-        printf("pid file doesn't exist");
+        printf("pid file doesn't exist, the no previous process running");
         return;
     }
 
@@ -287,7 +287,7 @@ void StopDaemonIfRunning() {
 
     //convert pid to int
     int pidInt = strtol( pid,NULL,10 );
-    printf("pid %d\n",pidInt);
+    //printf("pid %d\n",pidInt);
 
     if (kill(pidInt,SIGKILL) ==0) {
         printf("kill %d\n",pidInt);
@@ -306,7 +306,7 @@ void StartApp(struct MacroConfig cfg) {
     char daemonCmd[1024];
     snprintf(daemonCmd,sizeof(daemonCmd),"%s%s",path,"/8bitdoDtoX-daemon");
 
-    printf("%s\n",daemonCmd);
+    //printf("%s\n",daemonCmd);
 
     char l4str[32],r4str[34];
     snprintf(l4str,32,"%d",cfg.l4);
@@ -325,7 +325,7 @@ int main(int argc, char *argv[]) {
 
     struct MacroConfig cfg= ReadConfig();
 
-    printf("%d\n%d\n",cfg.l4,cfg.r4);
+    //printf("%d\n%d\n",cfg.l4,cfg.r4);
     //printf("%d\n%d\n",cfg.l4,cfg.r4);
     int devicesCount = 0;
 
@@ -350,8 +350,8 @@ int main(int argc, char *argv[]) {
         sleep(1);
         struct libevdev** devices = FindKeyboards( &devicesCount);
         int macroCode = GetKeyPress(devicesCount, devices);
-        printf("%d\n",macroCode);
         cfg.l4 = macroCode;
+        printf("Recorded successfully : %s\n",libevdev_event_code_get_name(EV_KEY,macroCode));
         WriteConfig(cfg);
     }
     if (strcmp(argv[1],"rec-r4")==0) {
@@ -359,7 +359,7 @@ int main(int argc, char *argv[]) {
         sleep(1);
         struct libevdev** devices = FindKeyboards( &devicesCount);
         int macroCode = GetKeyPress(devicesCount, devices);
-        printf("%d\n",macroCode);
+        printf("Recorded successfully : %s\n",libevdev_event_code_get_name(EV_KEY,macroCode));
         cfg.r4 = macroCode;
         WriteConfig(cfg);
     }
