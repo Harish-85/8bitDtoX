@@ -47,7 +47,7 @@ struct libevdev * GetDeviceByID(int vendorId, int productId) {
 
         strcat(filePath,evFileName);
 
-        printf("checking %s\n" , filePath);
+        //printf("checking %s\n" , filePath);
         int fd = open(filePath,O_RDONLY);
 
         if (fd == -1) continue;
@@ -72,7 +72,7 @@ struct libevdev * GetDeviceByID(int vendorId, int productId) {
                 continue;
             }
 
-            printf("Found controller in %s \n" , filePath);
+            //printf("Found controller in %s \n" , filePath);
 
             return dev;
         }else {
@@ -181,18 +181,13 @@ void TranslateDToX(struct libevdev *controller, struct libevdev_uinput *xboxUInp
 
         //r4
         if (ev.code == BTN_Z) {
-            printf("MACRO r4 pressed\n");
             SendMacroEvent(macroUinput,r4Key,ev.value);
         }
         //l4
         else if (ev.code == BTN_C) {
-            printf("MACRO l4 pressed\n");
-
             SendMacroEvent(macroUinput,l4Key,ev.value);
-
         }
 
-        printf("%d", ev.value);
         DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
 
     }
