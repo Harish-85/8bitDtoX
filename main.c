@@ -134,8 +134,16 @@ void DirectTranslate(struct libevdev_uinput *xbox, int type, int code, int value
     libevdev_uinput_write_event(xbox,EV_SYN, SYN_REPORT, 0);
 }
 
+void SendMacroEvent( struct libevdev_uinput *macro,int code,int val) {
+    int rc = libevdev_uinput_write_event(macro, EV_KEY, code, val);
+    if (rc != 0) {
+        perror("Failed to write input event\n");
+    }
+    libevdev_uinput_write_event(macro,EV_SYN, SYN_REPORT, 0);
+}
+
 struct input_event ev;
-void TranslateDToX(struct libevdev *controller, struct libevdev_uinput *xboxUInput) {
+void TranslateDToX(struct libevdev *controller, struct libevdev_uinput *xboxUInput, struct libevdev_uinput *macroUinput,int l4Key,int r4Key) {
     libevdev_next_event(controller,LIBEVDEV_READ_FLAG_NORMAL,&ev);
 
     //translate analog events
@@ -168,8 +176,25 @@ void TranslateDToX(struct libevdev *controller, struct libevdev_uinput *xboxUInp
     }
 
     if (ev.type == EV_KEY) {
+
+
+
+        //r4
+        if (ev.code == BTN_Z) {
+            printf("MACRO r4 pressed\n");
+            SendMacroEvent(macroUinput,r4Key,ev.value);
+        }
+        //l4
+        else if (ev.code == BTN_C) {
+            printf("MACRO l4 pressed\n");
+
+            SendMacroEvent(macroUinput,l4Key,ev.value);
+
+        }
+
         printf("%d", ev.value);
         DirectTranslate(xboxUInput,ev.type,ev.code,ev.value);
+
     }
 }
 
@@ -316,6 +341,38 @@ void WritePidToFile() {
     fclose(f);
 }
 
+struct libevdev* macroDev;
+
+struct libevdev_uinput *macroUinput;
+
+void CreateMacroDevice(int l4,int r4) {
+    macroDev = libevdev_new();
+    libevdev_set_name(macroDev,"Virtual xbox controller ");
+    libevdev_set_id_product( macroDev,0x0000);
+    libevdev_set_id_vendor(macroDev,0x0000);
+    libevdev_set_id_version(macroDev,0x0000);
+    libevdev_set_id_bustype(macroDev,0x03);
+
+
+    //macros
+    libevdev_enable_event_type(macroDev,EV_KEY);
+    if (l4 != -1)
+        libevdev_enable_event_code(macroDev,EV_KEY,l4,NULL);
+    if (r4 != -1)
+        libevdev_enable_event_code(macroDev,EV_KEY,r4,NULL);
+
+
+    libevdev_enable_event_type(macroDev, EV_SYN);
+    libevdev_enable_event_code(macroDev, EV_SYN, SYN_REPORT, NULL);
+    int err = libevdev_uinput_create_from_device(macroDev,LIBEVDEV_UINPUT_OPEN_MANAGED,&macroUinput);
+    if (err!=0) {
+        perror("Failed to create macro device");
+        exit (EXIT_FAILURE);
+    }
+
+
+}
+
 int main(int argc, char* argv[]) {
 
     if (argc != 3) {
@@ -346,6 +403,7 @@ int main(int argc, char* argv[]) {
     libevdev_grab(controller,LIBEVDEV_GRAB);
 
     struct libevdev *xboxDev = CreateVirtualDevice();
+    CreateMacroDevice(l4,r4);
 
     struct libevdev_uinput *xboxUInput;
     int err = libevdev_uinput_create_from_device(xboxDev,LIBEVDEV_UINPUT_OPEN_MANAGED,&xboxUInput);
@@ -359,9 +417,8 @@ int main(int argc, char* argv[]) {
 
     setbuf(stdout, NULL);
     while (1) {
-        TranslateDToX(controller, xboxUInput);
+        TranslateDToX(controller, xboxUInput,macroUinput,l4,r4);
 
-        HandleCommands();
         //for now exit condition
        // if (ev.type == EV_KEY && ev.code == BTN_Z) {
        //     break;
