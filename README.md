@@ -22,3 +22,7 @@
 5. Record R4 key action
    ```./8bitdoDtoX-cli rec-r4 ```
    and wait a second and press the button you want to be bound to the l4 key
+
+
+## Dislaimer
+This is a learning and hobby project and it is also my first time writing in C . So i can't guarantee this works in the best possible way. 
